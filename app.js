@@ -114,8 +114,11 @@
   }
 
   function loadWords() {
+    const curated = window.CURATED_WORDS || [];
+    const seen = new Set(curated.map((w) => w.word));
+    const extras = (window.EXTRA_WORDS || []).filter((w) => !seen.has(w.word));
     const customWords = safeParse(localStorage.getItem(STORAGE_CUSTOM_WORDS), []);
-    state.allWords = [...(window.CURATED_WORDS || []), ...customWords];
+    state.allWords = [...curated, ...extras, ...customWords];
     el.totalWordsBadge.textContent = state.allWords.length;
     populateCategories();
   }
@@ -645,7 +648,10 @@
       // Se passar do limite do localStorage (~5MB), mantém em memória na sessão
       el.importStatus.textContent = "Lista muito grande para salvar no navegador; carregada nesta sessão!";
     }
-    state.allWords = [...(window.CURATED_WORDS || []), ...merged];
+    const curated = window.CURATED_WORDS || [];
+    const seen = new Set(curated.map((w) => w.word));
+    const extras = (window.EXTRA_WORDS || []).filter((w) => !seen.has(w.word));
+    state.allWords = [...curated, ...extras, ...merged];
     el.totalWordsBadge.textContent = state.allWords.length;
     populateCategories();
     applyFilters();
