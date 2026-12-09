@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desenrola Palavras — Jogo Inclusivo de Fala e Soletração</title>
+  <meta name="description" content="Jogo educativo inclusivo para ajudar pessoas com síndrome de Down a reconhecer imagens, soletrar, falar com mais coerência e aprender novas palavras." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🌈</span>
+        <div>
+          <h1>Desenrola Palavras</h1>
+          <p class="subtitle">Ver, ouvir, soletrar e falar no seu ritmo</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="stat-pill" title="Estrelas conquistadas">
+          <span aria-hidden="true">⭐</span>
+          <span id="stars-count">0</span>
+        </div>
+        <button id="btn-open-admin" class="btn-secondary btn-small" type="button" aria-label="Abrir painel do responsável ou professor">
+          ⚙️ Professor / Palavras
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de filtro semanal / categoria -->
+    <section class="filter-bar" aria-label="Seleção de palavras">
+      <div class="filter-group">
+        <button id="btn-filter-week" class="filter-chip active" type="button">
+          📅 Palavras da Semana (<span id="week-badge">1</span>)
+        </button>
+        <button id="btn-filter-all" class="filter-chip" type="button">
+          📚 Todas (<span id="total-words-badge">0</span>)
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <label for="category-select" class="sr-only">Categoria</label>
+        <select id="category-select" class="select-input">
+          <option value="TODAS">Todas as categorias</option>
+        </select>
+        <button id="btn-prev-word" class="btn-nav" type="button" aria-label="Palavra anterior">⬅️</button>
+        <span id="word-counter" class="word-counter">1 / 10</span>
+        <button id="btn-next-word" class="btn-nav" type="button" aria-label="Próxima palavra">➡️</button>
+      </div>
+    </section>
+
+    <!-- Navegação dos 4 modos -->
+    <nav class="mode-tabs" aria-label="Etapas da palavra">
+      <button class="mode-tab active" data-mode="conhecer" type="button">
+        <span class="tab-num">1</span> 👀 Conhecer
+      </button>
+      <button class="mode-tab" data-mode="silabas" type="button">
+        <span class="tab-num">2</span> 🧩 Sílabas
+      </button>
+      <button class="mode-tab" data-mode="soletrar" type="button">
+        <span class="tab-num">3</span> 🔤 Soletrar
+      </button>
+      <button class="mode-tab" data-mode="falar" type="button">
+        <span class="tab-num">4</span> 🗣️ Falar e Frase
+      </button>
+    </nav>
+
+    <!-- Área principal do jogo -->
+    <main class="game-card" id="game-card">
+      <!-- Visual da palavra (sempre visível para apoio visual) -->
+      <div class="visual-stage">
+        <div class="emoji-box" id="word-emoji" role="img" aria-label="Imagem da palavra">🐶</div>
+        <div class="word-meta">
+          <span class="category-pill" id="word-category">Animais</span>
+          <div class="audio-controls">
+            <button id="btn-speak-word" class="btn-primary btn-audio" type="button">
+              🔊 Ouvir Palavra
+            </button>
+            <button id="btn-speak-syllables" class="btn-secondary btn-audio" type="button">
+              🐢 Ouvir Bem Devagar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback gentil -->
+      <div id="feedback-banner" class="feedback-banner hidden" role="status" aria-live="polite"></div>
+
+      <!-- MODO 1: CONHECER -->
+      <section id="mode-conhecer" class="mode-panel">
+        <div class="big-word-display" id="big-word-display">CACHORRO</div>
+        <div class="syllables-preview" id="syllables-preview"></div>
+        <p class="helper-text">Toque em cada sílaba acima para ouvir o som dela!</p>
+        <div class="panel-footer">
+          <button class="btn-success btn-large" id="btn-go-silabas" type="button">
+            Próximo: Montar Sílabas ➡️
+          </button>
+        </div>
+      </section>
+
+      <!-- MODO 2: SÍLABAS -->
+      <section id="mode-silabas" class="mode-panel hidden">
+        <p class="instruction-text">Toque nas sílabas na ordem certa para formar a palavra:</p>
+        <div class="answer-slots" id="syllable-slots" aria-label="Espaços das sílabas"></div>
+        <div class="choices-grid" id="syllable-choices"></div>
+        <div class="panel-footer">
+          <button class="btn-secondary" id="btn-reset-syllables" type="button">🔄 Recomeçar</button>
+          <button class="btn-success hidden" id="btn-go-soletrar" type="button">Próximo: Soletrar ➡️</button>
+        </div>
+      </section>
+
+      <!-- MODO 3: SOLETRAR -->
+      <section id="mode-soletrar" class="mode-panel hidden">
+        <p class="instruction-text">Vamos soletrar letra por letra! Toque nas letras na ordem:</p>
+        <div class="answer-slots letters-slots" id="letter-slots" aria-label="Espaços das letras"></div>
+        <div class="choices-grid letters-grid" id="letter-choices"></div>
+        <div class="panel-footer">
+          <button class="btn-secondary" id="btn-hint-letter" type="button">💡 Dica</button>
+          <button class="btn-secondary" id="btn-reset-letters" type="button">🔄 Recomeçar</button>
+          <button class="btn-success hidden" id="btn-go-falar" type="button">Próximo: Falar e Frase ➡️</button>
+        </div>
+      </section>
+
+      <!-- MODO 4: FALAR E COERÊNCIA -->
+      <section id="mode-falar" class="mode-panel hidden">
+        <div class="speech-box">
+          <p class="instruction-text">1. Aperte o microfone e fale a palavra: <strong id="speech-target-word">CACHORRO</strong></p>
+          <div class="mic-row">
+            <button id="btn-mic-word" class="btn-mic" type="button">
+              🎤 Falar Palavra
+            </button>
+            <button id="btn-companion-ok" class="btn-secondary" type="button" title="Caso o microfone não capte, o acompanhante pode validar">
+              🤝 Validar com Acompanhante
+            </button>
+          </div>
+          <p id="speech-heard" class="speech-heard">Toque no microfone quando estiver pronto.</p>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="coherence-box">
+          <p class="instruction-text">2. Agora vamos desenrolar uma frase com sentido:</p>
+          <div class="sentence-prompt" id="sentence-prompt">O cachorro faz...</div>
+          <div class="choices-grid" id="sentence-options"></div>
+          <div id="full-sentence-box" class="full-sentence-box hidden">
+            <p id="full-sentence-text" class="full-sentence-text"></p>
+            <div class="mic-row">
+              <button id="btn-listen-sentence" class="btn-secondary" type="button">🔊 Ouvir Frase</button>
+              <button id="btn-mic-sentence" class="btn-mic" type="button">🎤 Falar Frase Inteira</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button class="btn-success btn-large" id="btn-finish-word" type="button">
+            🌟 Concluir e Ir para Próxima Palavra ➡️
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal do Professor / Responsável -->
+  <div id="admin-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="admin-title">⚙️ Painel do Professor / Responsável</h2>
+        <button id="btn-close-admin" class="btn-secondary btn-small" type="button">✖ Fechar</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="admin-section">
+          <h3>Configurações de Acessibilidade</h3>
+          <div class="settings-row">
+            <label>
+              Velocidade da voz:
+              <select id="voice-rate-select" class="select-input">
+                <option value="0.65">Bem devagar (0.65x)</option>
+                <option value="0.8" selected>Pausada - Ideal (0.8x)</option>
+                <option value="1.0">Normal (1.0x)</option>
+              </select>
+            </label>
+            <label>
+              Tolerância do microfone:
+              <select id="speech-tolerance-select" class="select-input">
+                <option value="0.55" selected>Alta (aceita pronúncia aproximada)</option>
+                <option value="0.75">Média</option>
+                <option value="0.9">Exata</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Adicionar Nova Palavra</h3>
+          <div class="add-word-form">
+            <input id="new-word-text" type="text" placeholder="Palavra (ex: GIRASSOL)" />
+            <input id="new-word-emoji" type="text" placeholder="Emoji (ex: 🌻)" maxlength="4" />
+            <input id="new-word-category" type="text" placeholder="Categoria (ex: Natureza)" />
+            <input id="new-word-sentence" type="text" placeholder="Frase completa (ex: O girassol é amarelo.)" />
+            <button id="btn-add-single-word" class="btn-primary" type="button">➕ Adicionar Palavra</button>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Importar Lista Grande (até 50.000+ palavras)</h3>
+          <p class="helper-text">
+            Cole uma lista de palavras (uma por linha ou separadas por vírgula) ou envie um arquivo <code>.txt</code> / <code>.json</code>.
+            O jogo separa as sílabas em português automaticamente!
+          </p>
+          <textarea id="bulk-words-input" rows="4" placeholder="Ex:&#10;ABACAXI&#10;CADERNO&#10;JANELA&#10;TELEFONE"></textarea>
+          <div class="bulk-actions">
+            <button id="btn-import-bulk" class="btn-success" type="button">📥 Importar Palavras Coladas</button>
+            <label class="btn-secondary file-label">
+              📂 Carregar Arquivo (.txt / .json)
+              <input id="file-import-input" type="file" accept=".txt,.json" hidden />
+            </label>
+            <button id="btn-clear-custom" class="btn-secondary" type="button">🗑️ Limpar Extras</button>
+          </div>
+          <p id="import-status" class="helper-text"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="words.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
