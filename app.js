@@ -12,7 +12,8 @@
     selectedCategory: "TODAS",
     stars: Number(localStorage.getItem(STORAGE_STARS) || 0),
     settings: {
-      voiceRate: 0.8,
+      voiceRate: 0.9,
+      voiceName: "",
       speechTolerance: 0.55,
       ...safeParse(localStorage.getItem(STORAGE_SETTINGS), {})
     },
@@ -91,6 +92,8 @@
     btnOpenAdmin: document.getElementById("btn-open-admin"),
     btnCloseAdmin: document.getElementById("btn-close-admin"),
     voiceRateSelect: document.getElementById("voice-rate-select"),
+    voiceNameSelect: document.getElementById("voice-name-select"),
+    btnTestVoice: document.getElementById("btn-test-voice"),
     speechToleranceSelect: document.getElementById("speech-tolerance-select"),
     newWordText: document.getElementById("new-word-text"),
     newWordEmoji: document.getElementById("new-word-emoji"),
@@ -107,6 +110,7 @@
   // Inicialização
   function init() {
     loadWords();
+    initVoices();
     bindEvents();
     applySettingsUI();
     updateStars(0);
@@ -167,28 +171,91 @@
     return state.filteredWords[state.currentIndex] || state.allWords[0];
   }
 
-  // Síntese de Voz (pt-BR)
+  // Síntese de Voz (pt-BR com seleção da voz mais natural disponível)
+  function getPtBrVoices() {
+    if (!("speechSynthesis" in window)) return [];
+    const all = window.speechSynthesis.getVoices() || [];
+    const ptBr = all.filter((v) => /pt[-_]br/i.test(v.lang));
+    const ptAny = ptBr.length ? ptBr : all.filter((v) => /^pt/i.test(v.lang));
+
+    const score = (v) => {
+      const name = (v.name || "").toLowerCase();
+      let s = 0;
+      if (/pt[-_]br/i.test(v.lang)) s += 50;
+      if (name.includes("natural") || name.includes("online")) s += 40;
+      if (name.includes("google")) s += 35;
+      if (name.includes("francisca") || name.includes("thalita") || name.includes("antonio")) s += 25;
+      if (name.includes("maria") || name.includes("luciana")) s += 15;
+      return s;
+    };
+
+    return [...ptAny].sort((a, b) => score(b) - score(a));
+  }
+
+  function initVoices() {
+    if (!("speechSynthesis" in window)) return;
+    const populate = () => {
+      const voices = getPtBrVoices();
+      const current = state.settings.voiceName || "";
+      el.voiceNameSelect.innerHTML = `<option value="">Automática (melhor pt-BR)</option>`;
+      voices.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        el.voiceNameSelect.appendChild(opt);
+      });
+      if (current && voices.some((v) => v.name === current)) {
+        el.voiceNameSelect.value = current;
+      }
+    };
+    populate();
+    window.speechSynthesis.onvoiceschanged = populate;
+  }
+
+  function pickVoice() {
+    const voices = getPtBrVoices();
+    if (!voices.length) return null;
+    if (state.settings.voiceName) {
+      const chosen = voices.find((v) => v.name === state.settings.voiceName);
+      if (chosen) return chosen;
+    }
+    return voices[0];
+  }
+
+  function createUtterance(text, rate) {
+    const utter = new SpeechSynthesisUtterance(String(text).toLowerCase());
+    const voice = pickVoice();
+    if (voice) {
+      utter.voice = voice;
+      utter.lang = voice.lang;
+    } else {
+      utter.lang = "pt-BR";
+    }
+    utter.rate = rate;
+    utter.pitch = 1.0;
+    return utter;
+  }
+
   function speak(text, rateOverride = null) {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(String(text).toLowerCase());
-    utter.lang = "pt-BR";
-    utter.rate = rateOverride ?? Number(state.settings.voiceRate || 0.8);
-    utter.pitch = 1.05;
-    window.speechSynthesis.speak(utter);
+    const rate = rateOverride ?? Number(state.settings.voiceRate || 0.9);
+    window.speechSynthesis.speak(createUtterance(text, rate));
   }
 
   function speakSyllablesSlowly(syllables) {
-    if (!("speechSynthesis" in window)) return;
+    if (!("speechSynthesis" in window) || !syllables.length) return;
     window.speechSynthesis.cancel();
-    syllables.forEach((syl, idx) => {
-      const utter = new SpeechSynthesisUtterance(syl.toLowerCase());
-      utter.lang = "pt-BR";
-      utter.rate = Math.max(0.55, Number(state.settings.voiceRate || 0.8) - 0.15);
-      setTimeout(() => {
-        window.speechSynthesis.speak(utter);
-      }, idx * 750);
-    });
+    const rate = Math.max(0.7, Number(state.settings.voiceRate || 0.9) - 0.15);
+    let idx = 0;
+    const next = () => {
+      if (idx >= syllables.length) return;
+      const utter = createUtterance(syllables[idx], rate);
+      idx++;
+      utter.onend = () => setTimeout(next, 220);
+      window.speechSynthesis.speak(utter);
+    };
+    next();
   }
 
   // Feedback gentil (sempre positivo)
@@ -546,6 +613,15 @@
       localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
     });
 
+    el.voiceNameSelect.addEventListener("change", () => {
+      state.settings.voiceName = el.voiceNameSelect.value;
+      localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
+    });
+
+    el.btnTestVoice.addEventListener("click", () => {
+      speak("Olá! Vamos desenrolar as palavras juntos!");
+    });
+
     el.speechToleranceSelect.addEventListener("change", () => {
       state.settings.speechTolerance = Number(el.speechToleranceSelect.value);
       localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
@@ -658,7 +734,7 @@
   }
 
   function applySettingsUI() {
-    el.voiceRateSelect.value = String(state.settings.voiceRate || 0.8);
+    el.voiceRateSelect.value = String(state.settings.voiceRate || 0.9);
     el.speechToleranceSelect.value = String(state.settings.speechTolerance || 0.55);
   }
 
